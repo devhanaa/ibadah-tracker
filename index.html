@@ -458,11 +458,17 @@ function dayUnits(k) {
   return prayersDone(k) + adhkarDone(k) + (quranMins(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0);
 }
 const dayPct = k => Math.round((dayUnits(k) / 10) * 100);
+/* اليوم يُحتسب في حصيلة الشهر إذا مضى، أو سُجّل فيه شيء، أو كان أول أيام الشهر */
+function dayHasData(k) {
+  const r = S.days[k];
+  if (!r) return false;
+  return prayersDone(k) > 0 || adhkarDone(k) > 0 || quranMins(k) > 0 || !!r.fast || tasbihTotal(k) > 0;
+}
 function monthStats(m) {
   const days = CAL[m] || [];
   let pray = 0, fast = 0, quran = 0, adhkar = 0, tasbih = 0, elapsed = 0;
   days.forEach(d => {
-    if (d.key > TODAY_KEY) return;
+    if (d.key > TODAY_KEY && !dayHasData(d.key)) return;
     elapsed++;
     pray += prayersDone(d.key);
     fast += (S.days[d.key] || {}).fast ? 1 : 0;
@@ -470,7 +476,7 @@ function monthStats(m) {
     tasbih += tasbihTotal(d.key);
     if (adhkarDone(d.key) === 3) adhkar++;
   });
-  const units = days.reduce((n, d) => (d.key <= TODAY_KEY ? n + dayUnits(d.key) : n), 0);
+  const units = days.reduce((n, d) => ((d.key <= TODAY_KEY || dayHasData(d.key)) ? n + dayUnits(d.key) : n), 0);
   return { pray, fast, quran, adhkar, tasbih, elapsed, pct: elapsed ? Math.round((units / (elapsed * 10)) * 100) : 0, total: days.length };
 }
 function currentMonth() {
