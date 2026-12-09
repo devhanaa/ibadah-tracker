@@ -468,6 +468,7 @@ const TASBIH = [['subhan', 'سبحان الله'], ['hamd', 'الحمد لله']
 const $ = (s, r = document) => r.querySelector(s);
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = v => String(v).replace(/[0-9]/g, d => AR[+d]);
+const pagesWord = n => (n === 1 ? 'صفحة' : n === 2 ? 'صفحتان' : (n >= 3 && n <= 10) ? 'صفحات' : 'صفحة');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const pad2 = n => String(n).padStart(2, '0');
@@ -553,18 +554,18 @@ const TODAY_MONTH = [7, 8, 9].indexOf(TODAY_H.m) > -1 ? TODAY_H.m : null;
 /* ---------------- حسابات ---------------- */
 const prayersDone = k => PRAYERS.filter(([p]) => (S.days[k] || {}).prayers && S.days[k].prayers[p]).length;
 const adhkarDone = k => ADHKAR.filter(([a]) => (S.days[k] || {}).adhkar && S.days[k].adhkar[a]).length;
-const quranMins = k => (S.days[k] || {}).quran || 0;
+const quranPages = k => (S.days[k] || {}).quran || 0;
 const target = () => S.profile.quranTarget || 10;
 function dayUnits(k) {
   const r = S.days[k] || {};
-  return prayersDone(k) + adhkarDone(k) + (quranMins(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0);
+  return prayersDone(k) + adhkarDone(k) + (quranPages(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0);
 }
 const dayPct = k => Math.round((dayUnits(k) / 10) * 100);
 /* اليوم يُحتسب في حصيلة الشهر إذا مضى، أو سُجّل فيه شيء، أو كان أول أيام الشهر */
 function dayHasData(k) {
   const r = S.days[k];
   if (!r) return false;
-  return prayersDone(k) > 0 || adhkarDone(k) > 0 || quranMins(k) > 0 || !!r.fast || tasbihTotal(k) > 0;
+  return prayersDone(k) > 0 || adhkarDone(k) > 0 || quranPages(k) > 0 || !!r.fast || tasbihTotal(k) > 0;
 }
 function monthStats(m) {
   const days = CAL[m] || [];
@@ -574,7 +575,7 @@ function monthStats(m) {
     elapsed++;
     pray += prayersDone(d.key);
     fast += (S.days[d.key] || {}).fast ? 1 : 0;
-    quran += quranMins(d.key);
+    quran += quranPages(d.key);
     tasbih += tasbihTotal(d.key);
     if (adhkarDone(d.key) === 3) adhkar++;
   });
@@ -637,7 +638,7 @@ function hero(m) {
       <div class="stats">
         <span><b>${ar(st.pray)}</b>صلاة مسجّلة</span>
         <span><b>${ar(st.fast)}</b>يوم صيام</span>
-        <span><b>${ar(st.quran)}</b>دقيقة قرآن</span>
+        <span><b>${ar(st.quran)}</b>صفحة قرآن</span>
       </div>
     </div>
     <div class="r">${ring(st.pct, 96)}</div>
@@ -716,10 +717,10 @@ function dayCard(m, sel) {
       <div class="chips c5">${PRAYERS.map(([p, l]) => habitBtn(!!r.prayers[p], l, 'pray', `data-p="${p}"`)).join('')}</div></div>
 
     <div class="block"><div class="sub2"><b class="slabel">ورد القرآن</b>
-      <span class="hint">الهدف اليومي <input class="inp" type="number" min="1" max="300" id="qTarget" value="${target()}" aria-label="الهدف اليومي بالدقائق"> دقيقة</span></div>
+      <span class="hint">الهدف اليومي <input class="inp" type="number" min="1" max="300" id="qTarget" value="${target()}" aria-label="الهدف اليومي بالصفحات"> صفحة</span></div>
       <div class="row" style="justify-content:space-between">
-        <div class="counter"><button data-act="quran" data-d="-5" aria-label="خصم خمس دقائق">−</button><span class="n">${ar(q)}</span><button data-act="quran" data-d="5" aria-label="إضافة خمس دقائق">+</button></div>
-        <span class="hint">${q >= target() ? 'أتممت ورد اليوم ✓' : 'يتبقى ' + ar(Math.max(0, target() - q)) + ' دقيقة'}</span>
+        <div class="counter"><button data-act="quran" data-d="-5" aria-label="خصم خمس صفحات">−</button><span class="n">${ar(q)}</span><button data-act="quran" data-d="5" aria-label="إضافة خمس صفحات">+</button></div>
+        <span class="hint">${q >= target() ? 'أتممت ورد اليوم ✓' : 'يتبقى ' + ar(Math.max(0, target() - q)) + ' ' + pagesWord(Math.max(0, target() - q))}</span>
       </div>
       ${bar(qpct, 'margin-top:12px')}</div>
 
@@ -755,7 +756,7 @@ function dayGrid(m, sel) {
 function statsCard(m) {
   const st = monthStats(m);
   const vals = [st.pray, st.fast, st.quran, st.adhkar, st.tasbih];
-  const keys = ['صلاة من ' + ar(st.elapsed * 5), 'يوم صيام', 'دقيقة قرآن', 'يوم أذكار كاملة', 'تسبيحة'];
+  const keys = ['صلاة من ' + ar(st.elapsed * 5), 'يوم صيام', 'صفحة قرآن', 'يوم أذكار كاملة', 'تسبيحة'];
   return `<div class="card">
     <div class="sub2"><h3>حصيلة ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">${ar(st.elapsed)} يوم من ${ar(st.total)}</span></div>
     <div class="statgrid">${vals.map((v, i) => `<div class="stat"><div class="v" data-i="${i}">${ar(v)}</div><div class="k">${keys[i]}</div></div>`).join('')}</div>
