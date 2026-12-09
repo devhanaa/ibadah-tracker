@@ -1,5 +1,5 @@
 /* لوحة العبادة — تشتغل من غير نت بعد أول فتحة */
-const CACHE = 'ibadah-v1';
+const CACHE = 'ibadah-v2';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
