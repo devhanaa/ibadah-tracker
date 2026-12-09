@@ -1,5 +1,5 @@
 /* لوحة العبادة — تعمل دون إنترنت بعد أول فتح */
-const CACHE = 'ibadah-v14';
+const CACHE = 'ibadah-v17';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,10 @@ self.addEventListener('activate', e => {
   );
 });
 
+self.addEventListener('message', e => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+});
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -23,7 +27,7 @@ self.addEventListener('fetch', e => {
   /* الصفحة: تُطلب من الشبكة أولًا ليصل أي تحديث، وعند انقطاعها تُفتح النسخة المحفوظة */
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-store' }).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
         return res;
@@ -31,6 +35,12 @@ self.addEventListener('fetch', e => {
         caches.match('./index.html').then(hit => hit || caches.match('./'))
       )
     );
+    return;
+  }
+
+  /* طلبات فحص النسخة (فيها ts): من الشبكة دائمًا، ولا تُخدم من الذاكرة */
+  if (url.searchParams.has('ts')) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match('./index.html')));
     return;
   }
 
