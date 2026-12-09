@@ -1,5 +1,5 @@
-/* لوحة العبادة — تشتغل من غير نت بعد أول فتحة */
-const CACHE = 'ibadah-v2';
+/* لوحة العبادة — تعمل دون إنترنت بعد أول فتح */
+const CACHE = 'ibadah-v3';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  /* الصفحة: نحاول النت الأول عشان أي تحديث يوصلك، ولو مفيش نت نفتح النسخة المحفوظة */
+  /* الصفحة: تُطلب من الشبكة أولًا ليصل أي تحديث، وعند انقطاعها تُفتح النسخة المحفوظة */
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then(res => {
@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  /* باقي الملفات: من الكاش، ولو مش موجودة نجيبها ونحفظها */
+  /* بقية الملفات: من الذاكرة المؤقتة، وإن لم توجد تُجلب وتُحفظ */
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(hit => {
       if (hit) return hit;
