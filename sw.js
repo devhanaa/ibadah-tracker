@@ -1,5 +1,5 @@
 /* لوحة العبادة — تعمل دون إنترنت بعد أول فتح */
-const CACHE = 'ibadah-v12';
+const CACHE = 'ibadah-v13';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
