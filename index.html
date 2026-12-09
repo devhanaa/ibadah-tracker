@@ -268,13 +268,13 @@ h1,h2,h3,h4{margin:0; font-weight:700}
   .daygrid{gap:4px}
 }
 
-/* بطاقة اليوم اللي لسه مجاش */
+/* بطاقة اليوم الذي لم يحن بعد */
 .now-card.fut{background:linear-gradient(180deg,#fdfbf5,#fff)}
 .futmsg{margin-top:14px; padding:14px 16px; border-radius:14px; background:#fbf7ec; border:1px dashed #e6d9b6; display:flex; flex-direction:column; gap:6px}
 .futmsg b{font-size:15px; color:var(--navy)}
 .futmsg span{font-size:13px; color:#6b7783; line-height:1.7}
 
-/* ---- ضبط الخط: الأميري بيبان أصغر من الخطوط التانية، فبنكبّر المقاسات شوية ---- */
+/* ---- ضبط الخط: يظهر خط الأميري أصغر من غيره، فترفع المقاسات قليلًا ---- */
 body{font-size:16.5px; line-height:1.85}
 .hint{font-size:13.5px; line-height:1.7}
 .topbar h1{font-size:19px}
@@ -309,14 +309,13 @@ body{font-size:16.5px; line-height:1.85}
 </style>
 </head>
 <body>
-<div class="notice">كل حاجة بتعلّمي عليها هنا محفوظة على جهازك انتي بس — مفيش سيرفر، مفيش حساب، ومفيش داتا بتطلع من عندك.</div>
+<div class="notice">كل ما تسجّله هنا محفوظ على جهازك فقط، دون سيرفر أو حساب، ولا تُرسل أي بيانات من عندك.</div>
 
 <header class="topbar">
   <div class="brand">
     <div class="logo">☾</div>
     <div>
       <h1>لوحة العبادة</h1>
-      <div class="latin">MY · IBADAH</div>
     </div>
   </div>
   <div class="topmeta" id="topmeta"></div>
@@ -326,11 +325,11 @@ body{font-size:16.5px; line-height:1.85}
 
 <footer class="foot">
   <div id="foot-actions" class="row"></div>
-  <div class="hint">الشهور محسوبة على تقويم أم القرى — ورؤية الهلال عندنا ممكن تفرق يوم.</div>
+  <div class="hint">الشهور محسوبة على تقويم أم القرى، وقد تختلف رؤية الهلال بيوم واحد.</div>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script>/* لوحة العبادة — كل البيانات محفوظة على الجهاز فقط، مفيش أي اتصال بسيرفر. */
+<script>/* لوحة العبادة — تُحفظ كل البيانات على الجهاز فقط، دون أي اتصال بسيرفر. */
 const KEY = 'hanaa.ibadah.v1';
 const HIJRI_YEAR = 1448;
 const MONTHS = [
@@ -354,7 +353,7 @@ const iso = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.g
 const parseISO = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const noon = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
 
-/* التقويم الهجري: حساب أم القرى من ICU، مش تخمين */
+/* التقويم الهجري: حساب أم القرى من ICU، لا تقدير. */
 const HIJRI_FMT = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
   day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Africa/Cairo'
 });
@@ -396,7 +395,7 @@ function load() {
   } catch (e) { return BLANK(); }
 }
 let S = load();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ days: S.days, profile: S.profile })); } catch (e) { toast('مساحة التخزين اتملّت'); } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ days: S.days, profile: S.profile })); } catch (e) { toast('مساحة التخزين ممتلئة'); } };
 const dayRec = k => {
   if (!S.days[k]) S.days[k] = { prayers: {}, quran: 0, adhkar: {}, fast: false };
   const r = S.days[k];
@@ -458,7 +457,7 @@ function hero(m) {
   let head, sub;
   if (!started) {
     const left = days.length ? Math.round((days[0].date - noon(TODAY)) / 86400000) : 0;
-    head = `${MONTHS.find(x => x.n === m).name} يبدأ ${left === 1 ? 'بكره' : 'بعد ' + ar(left) + ' يوم'}`;
+    head = `${MONTHS.find(x => x.n === m).name} يبدأ ${left === 1 ? 'غدًا' : 'بعد ' + ar(left) + ' يومًا'}`;
     sub = `${WEEKDAYS[days[0].date.getDay()]} ${gregLabel(days[0].date)} — ${hijriLabel(days[0].date)}`;
   } else if (isNow) {
     head = `${MONTHS.find(x => x.n === m).name} — اليوم ${ar(TODAY_H.d)} من ${ar(days.length)}`;
@@ -469,7 +468,7 @@ function hero(m) {
   }
   return `<section class="hero">
     <div class="l">
-      <span class="lvlbadge">${started ? 'الشهر الجاري' : 'الشهر الجاي'}</span>
+      <span class="lvlbadge">${started ? 'الشهر الجاري' : 'الشهر القادم'}</span>
       <h2>${head}</h2>
       <p>${sub}</p>
       <div class="bar"><i style="width:${st.pct}%"></i></div>
@@ -490,7 +489,7 @@ function tabs(sel) {
     const on = mo.n === sel;
     let sub;
     if (TODAY_MONTH === mo.n) sub = `اليوم ${ar(TODAY_H.d)} من ${ar(days.length)}`;
-    else if (days.length && TODAY_KEY < days[0].key) sub = 'لسه مبديش';
+    else if (days.length && TODAY_KEY < days[0].key) sub = 'لم يبدأ بعد';
     else sub = `${ar(st.pct)}٪`;
     return `<button class="mtab ${on ? 'on' : ''}" data-act="month" data-m="${mo.n}">
       <b>${mo.name}</b><span>${sub}</span></button>`;
@@ -507,7 +506,7 @@ function futureCard(sel, m) {
   const first = (CAL[m] || [])[0];
   const started = first && TODAY_KEY >= first.key;
   const monthName = MONTHS.find(x => x.n === m).name;
-  const when = left === 1 ? 'بكره' : left > 1 ? 'فاضل ' + ar(left) + ' يوم' : '';
+  const when = left === 1 ? 'موعده غدًا' : left > 1 ? 'يتبقى ' + ar(left) + ' يومًا' : '';
   return `<div class="card now-card fut">
     <div class="now-head">
       <div class="stagenum">${ar(hijri(d).d)}</div>
@@ -515,13 +514,13 @@ function futureCard(sel, m) {
         <h3>${WEEKDAYS[d.getDay()]} ${gregLabel(d)}</h3>
         <div class="sub">${hijriLabel(d)}</div>
       </div>
-      <span class="pill grey">لسه مجاش</span>
+      <span class="pill grey">لم يحن بعد</span>
     </div>
     <div class="futmsg">
-      <b>اليوم ده لسه مجاش${when ? ' — ' + when : ''}.</b>
-      <span>${started ? 'ارجعي له يومها، وهتلاقي هنا الصلوات وورد القرآن والأذكار والصيام تسجّلي فيهم عادي.' : 'شهر ' + monthName + ' يبدأ ' + WEEKDAYS[first.date.getDay()] + ' ' + gregLabel(first.date) + '.'}</span>
+      <b>هذا اليوم لم يحن بعد${when ? ' — ' + when : ''}.</b>
+      <span>${started ? 'يمكنك تسجيله عند حلوله، وستجد هنا الصلوات وورد القرآن والأذكار والصيام.' : 'يبدأ شهر ' + monthName + ' يوم ' + WEEKDAYS[first.date.getDay()] + ' ' + gregLabel(first.date) + '.'}</span>
     </div>
-    <div class="row" style="margin-top:12px"><button class="btn" data-act="today">ارجعي لليوم</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="today">العودة إلى اليوم</button></div>
   </div>`;
 }
 
@@ -530,8 +529,8 @@ function dayCard(m, sel) {
   const first = days[0];
   if (sel && sel > TODAY_KEY) return futureCard(sel, m);
   if (!first || TODAY_KEY < first.key) {
-    return `<div class="card"><div class="sub2"><h3>لسه مبديش</h3></div>
-      <div class="hint">${MONTHS.find(x => x.n === m).name} يبدأ ${WEEKDAYS[first.date.getDay()]} ${gregLabel(first.date)}. دوسي على أي يوم في الشبكة تحت وهتلاقيه بيقولك تاريخه وإنه لسه مجاش. ويوم ما يبدأ، هتلاقي هنا متابعة اليوم: الصلوات الخمس، ورد القرآن، الأذكار، والصيام.</div></div>`;
+    return `<div class="card"><div class="sub2"><h3>لم يبدأ بعد</h3></div>
+      <div class="hint">يبدأ ${MONTHS.find(x => x.n === m).name} يوم ${WEEKDAYS[first.date.getDay()]} ${gregLabel(first.date)}. اختاري أي يوم من الشبكة أدناه لعرض تاريخه. وعند بداية الشهر ستجد هنا متابعة اليوم: الصلوات الخمس، ورد القرآن، الأذكار، والصيام.</div></div>`;
   }
   if (!sel) sel = TODAY_KEY;
   const r = dayRec(sel);
@@ -552,10 +551,10 @@ function dayCard(m, sel) {
       <div class="chips c5">${PRAYERS.map(([p, l]) => habitBtn(!!r.prayers[p], l, 'pray', `data-p="${p}"`)).join('')}</div></div>
 
     <div style="margin-top:16px"><div class="sub2"><b style="font-size:13.5px;color:var(--navy)">ورد القرآن</b>
-      <span class="hint">هدفك <input class="inp" type="number" min="1" max="300" id="qTarget" value="${target()}"> دقيقة</span></div>
+      <span class="hint">الهدف اليومي <input class="inp" type="number" min="1" max="300" id="qTarget" value="${target()}"> دقيقة</span></div>
       <div class="row" style="justify-content:space-between">
         <div class="counter"><button data-act="quran" data-d="-5">−</button><span class="n">${ar(r.quran || 0)}</span><button data-act="quran" data-d="5">+</button></div>
-        <span class="hint">${r.quran >= target() ? 'خلصتي ورد النهارده ✓' : 'فاضل ' + ar(Math.max(0, target() - (r.quran || 0))) + ' دقيقة'}</span>
+        <span class="hint">${r.quran >= target() ? 'أتممت ورد اليوم ✓' : 'يتبقى ' + ar(Math.max(0, target() - (r.quran || 0))) + ' دقيقة'}</span>
       </div>
       <div class="bar" style="margin-top:10px"><i style="width:${clamp(Math.round(((r.quran || 0) / target()) * 100))}%"></i></div></div>
 
@@ -563,20 +562,20 @@ function dayCard(m, sel) {
       <div class="chips c3">${ADHKAR.map(([a, l]) => habitBtn(!!r.adhkar[a], l, 'adhkar', `data-a="${a}"`)).join('')}</div></div>
 
     <div style="margin-top:16px"><div class="sub2"><b style="font-size:13.5px;color:var(--navy)">الصيام</b></div>
-      <div class="chips c1">${habitBtn(!!r.fast, 'صمت النهارده', 'fast')}</div></div>
+      <div class="chips c1">${habitBtn(!!r.fast, 'صمت اليوم', 'fast')}</div></div>
   </div>`;
 }
 
 function dayGrid(m, sel) {
   const days = CAL[m] || [];
   return `<div class="card" style="margin-top:14px">
-    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">دوسي على أي يوم: اللي فات تفتحيه وتسجّلي فيه، واللي جاي بيقولك لسه مجاش</span></div>
+    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">اختاري أي يوم: الأيام السابقة قابلة للتسجيل، والأيام القادمة تظهر بتاريخها</span></div>
     <div class="daygrid">${days.map(d => {
       const future = d.key > TODAY_KEY;
       const units = dayUnits(d.key);
       const dots = [0, 1, 2].map(i => `<i class="dot ${units > i * 3 ? 'f' : ''}"></i>`).join('');
       return `<button class="dcell ${d.key === sel ? 'sel' : ''} ${d.key === TODAY_KEY ? 'today' : ''} ${units ? 'on' : ''} ${future ? 'future' : ''}"
-        data-act="day" data-k="${d.key}"${future ? ' data-fut="1"' : ''} aria-label="${ar(d.day)} ${MONTHS.find(x => x.n === m).name}${future ? ' — لسه مجاش' : ''}">${ar(d.day)}<span class="dots">${dots}</span></button>`;
+        data-act="day" data-k="${d.key}"${future ? ' data-fut="1"' : ''} aria-label="${ar(d.day)} ${MONTHS.find(x => x.n === m).name}${future ? ' — لم يحن بعد' : ''}">${ar(d.day)}<span class="dots">${dots}</span></button>`;
     }).join('')}</div>
   </div>`;
 }
@@ -604,11 +603,11 @@ function render() {
 
   $('#topmeta').innerHTML = `<span class="pill blue">${hijriLabel(TODAY)}</span>`;
   $('#app').innerHTML = hero(m) + tabs(m) + dayCard(m, sel) + dayGrid(m, sel) + statsCard(m);
-  $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'متأكدة؟ دوسي تاني' : 'مسح كل التسجيل'}</button>`;
+  $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'هل أنت متأكدة؟ اضغطي مرة أخرى' : 'مسح كل التسجيلات'}</button>`;
 }
 
 let resetArmed = false;
-const refreshFoot = () => { $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'متأكدة؟ دوسي تاني' : 'مسح كل التسجيل'}</button>`; };
+const refreshFoot = () => { $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'هل أنت متأكدة؟ اضغطي مرة أخرى' : 'مسح كل التسجيلات'}</button>`; };
 
 function setSel(k) { S.ui.sel = k; render(); }
 
@@ -624,15 +623,15 @@ document.addEventListener('click', e => {
   if (el) {
     const act = el.dataset.act;
     if (act === 'month') { S.ui.month = +el.dataset.m; S.ui.sel = null; render(); return; }
-    if (act === 'today') { const m = TODAY_MONTH || currentMonth(); S.ui.month = m; S.ui.sel = TODAY_MONTH ? TODAY_KEY : null; render(); toast('رجعنا لليوم'); return; }
+    if (act === 'today') { const m = TODAY_MONTH || currentMonth(); S.ui.month = m; S.ui.sel = TODAY_MONTH ? TODAY_KEY : null; render(); toast('العودة إلى اليوم'); return; }
     if (act === 'day') {
       setSel(el.dataset.k);
-      if (el.dataset.k > TODAY_KEY) toast('اليوم ده لسه مجاش — ده تاريخه بس');
+      if (el.dataset.k > TODAY_KEY) toast('هذا اليوم لم يحن بعد');
       return;
     }
     const sel = S.ui.sel || TODAY_KEY;
     const firstKey = ((CAL[S.ui.month || currentMonth()] || [])[0] || {}).key;
-    if (firstKey && TODAY_KEY < firstKey) { toast('الشهر ده لسه مبديش'); return; }
+    if (firstKey && TODAY_KEY < firstKey) { toast('هذا الشهر لم يبدأ بعد'); return; }
     if (act === 'pray') { const r = dayRec(sel); r.prayers[el.dataset.p] = !r.prayers[el.dataset.p]; save(); render(); return; }
     if (act === 'adhkar') { const r = dayRec(sel); r.adhkar[el.dataset.a] = !r.adhkar[el.dataset.a]; save(); render(); return; }
     if (act === 'fast') { const r = dayRec(sel); r.fast = !r.fast; save(); render(); return; }
@@ -640,13 +639,13 @@ document.addEventListener('click', e => {
   }
   if (e.target.closest('#reset')) {
     if (!resetArmed) { resetArmed = true; refreshFoot(); setTimeout(() => { if (resetArmed) { resetArmed = false; refreshFoot(); } }, 4000); return; }
-    resetArmed = false; S = BLANK(); save(); render(); toast('اتمسح — بداية جديدة');
+    resetArmed = false; S = BLANK(); save(); render(); toast('تم مسح كل التسجيلات');
   }
 });
 
 render();
 
-/* تسجيل السيرفس وركر: بعد أول فتحة الصفحة بتشتغل من غير نت */
+/* تسجيل عامل الخدمة: تعمل الصفحة دون إنترنت بعد أول فتح. */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   const regSW = () => { navigator.serviceWorker.register('sw.js').catch(() => {}); };
   if (document.readyState === 'complete') regSW();
