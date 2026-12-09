@@ -398,6 +398,35 @@ h1,h2,h3,h4{margin:0; font-weight:700}
 #app.swap > *{animation:swap-in var(--d-mid) var(--e-out) both}
 @keyframes swap-in{from{opacity:.35; transform:translateY(4px)}to{opacity:1; transform:translateY(0)}}
 
+/* ---------- رسالة اليوم ---------- */
+.greet{
+  position:relative; display:flex; align-items:center; gap:12px;
+  padding:13px 16px 13px 14px; margin-bottom:var(--s3);
+  background:linear-gradient(90deg, rgba(193,154,69,.13), rgba(193,154,69,.035));
+  border:1px solid var(--gold-300); border-radius:var(--r-md);
+  color:var(--ink-800); font-size:15.5px; line-height:1.75;
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
+  overflow:hidden; transition:opacity 240ms var(--e-out), transform 240ms var(--e-out);
+}
+.greet::before{
+  content:""; position:absolute; inset-inline-start:0; top:0; bottom:0; width:3px;
+  background:linear-gradient(180deg, var(--gold-500), var(--gold-300));
+}
+.greet p{margin:0; flex:1 1 auto; min-width:0}
+.greet .gstar{color:var(--gold-600); font-size:14px; line-height:1}
+.greet .gx{
+  flex:0 0 auto; width:26px; height:26px; border-radius:50%; cursor:pointer;
+  border:1px solid var(--line-2); background:#fffdf8; color:var(--text-3);
+  font-family:inherit; font-size:12px; line-height:1; display:grid; place-items:center;
+  transition:background var(--d-fast), color var(--d-fast), border-color var(--d-fast), transform var(--d-fast) var(--e-out);
+}
+.greet .gx:hover{background:var(--parchment-2); color:var(--ink-800); border-color:var(--gold-400)}
+.greet .gx:active{transform:scale(.94)}
+.greet.out{opacity:0; transform:translateY(-6px)}
+@media (max-width:560px){
+  .greet{font-size:14.5px; padding:12px 12px 12px 10px; gap:9px; line-height:1.8}
+}
+
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
     animation-duration:1ms !important; animation-delay:0ms !important;
@@ -466,6 +495,17 @@ const PRAYERS = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'ال�
 const ADHKAR = [['morning', 'أذكار الصباح'], ['evening', 'أذكار المساء'], ['night', 'أذكار النوم']];
 const TASBIH = [['subhan', 'سبحان الله'], ['hamd', 'الحمد لله'], ['akbar', 'الله أكبر']];
 
+const GREET = [
+  'يوم جديد بين يديك. ابدأ بخطوة صغيرة، والباقي يأتي مع الوقت.',
+  'صباح الخير. لا يلزمك أن تفعل كل شيء اليوم، فقط أن تبدأ.',
+  'يومك الجديد لا يحتاج كمالًا، يحتاج حضورًا. ابدأ من حيث أنت.',
+  'خذ نفسًا، وابدأ يومك على راحتك. الخطوة الأولى تكفي الآن.',
+  'يوم جديد، وصفحة بيضاء. اكتب فيها ما يسرّك أن تراه في نهايته.',
+  'خطوة صغيرة اليوم خير من خطة كبيرة تؤجَّل. ابدأ بها.',
+  'أهلًا بيومك الجديد. ابدأ بهدوء، وامضِ على وتيرتك.',
+  'كل يوم جديد فرصة للبدء من جديد. لا تقارن بدايتك بأحد.'
+];
+
 const $ = (s, r = document) => r.querySelector(s);
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = v => String(v).replace(/[0-9]/g, d => AR[+d]);
@@ -533,6 +573,26 @@ function load() {
 }
 let S = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ days: S.days, profile: S.profile })); } catch (e) { toast('مساحة التخزين ممتلئة'); } };
+/* رسالة اليوم: تظهر مرة واحدة عند فتح الصفحة في يوم جديد، ثم لا تعود قبل الغد */
+const GKEY = 'hanaa.ibadah.greet.v1';
+const todayKey = () => iso(new Date());
+function greetState() { try { return JSON.parse(localStorage.getItem(GKEY) || '{}') || {}; } catch (e) { return {}; } }
+function greetSave(o) { try { localStorage.setItem(GKEY, JSON.stringify(o)); } catch (e) {} }
+function greetingFor(today) {
+  const g = greetState();
+  if (g.date === today) return null;
+  const i = typeof g.i === 'number'
+    ? (g.i + 1) % GREET.length
+    : Math.abs(Math.floor(parseISO(today).getTime() / 86400000)) % GREET.length;
+  greetSave({ date: today, i });
+  return GREET[i];
+}
+function greetCard(text) {
+  return `<div class="greet" id="greet"><span class="gstar" aria-hidden="true">✦</span>
+    <p>${text}</p>
+    <button class="gx" data-act="greet-x" aria-label="إغلاق رسالة اليوم">✕</button></div>`;
+}
+
 const dayRec = k => {
   if (!S.days[k]) S.days[k] = { prayers: {}, quran: 0, adhkar: {}, fast: false, sadaq: false };
   const r = S.days[k];
@@ -830,10 +890,16 @@ function render(pulse) {
   S.ui.sel = sel;
 
   $('#topmeta').innerHTML = `<span class="pill blue">${hijriLabel(TODAY)}</span>`;
-  $('#app').innerHTML = hero(m) + tabs(m) + dayCard(m, sel) + dayGrid(m, sel) + statsCard(m);
+  const greet = greetingFor(todayKey());
+  $('#app').innerHTML = (greet ? greetCard(greet) : '') + hero(m) + tabs(m) + dayCard(m, sel) + dayGrid(m, sel) + statsCard(m);
   $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'هل أنت متأكد؟ اضغط مرة أخرى' : 'مسح كل التسجيلات'}</button>`;
   afterRender(pulse);
 }
+
+/* إذا بقي التطبيق مفتوحًا حتى منتصف الليل، تُفتح الصفحة من جديد ليظهر يوم جديد ورسالته */
+let openedOn = todayKey();
+setInterval(() => { if (todayKey() !== openedOn) location.reload(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && todayKey() !== openedOn) location.reload(); });
 
 let resetArmed = false;
 const refreshFoot = () => { $('#foot-actions').innerHTML = `<button class="btn-ghost btn" id="reset">${resetArmed ? 'هل أنت متأكد؟ اضغط مرة أخرى' : 'مسح كل التسجيلات'}</button>`; };
@@ -867,6 +933,14 @@ document.addEventListener('click', e => {
     if (firstKey && TODAY_KEY < firstKey && sel !== firstKey) { toast('هذا الشهر لم يبدأ بعد'); return; }
     if (act === 'pray') { const r = dayRec(sel), p = el.dataset.p; r.prayers[p] = !r.prayers[p]; save(); render({ act: 'pray', p }); return; }
     if (act === 'adhkar') { const r = dayRec(sel), a = el.dataset.a; r.adhkar[a] = !r.adhkar[a]; save(); render({ act: 'adhkar', a }); return; }
+    if (act === 'greet-x') {
+      const g = $('#greet');
+      if (!g) return;
+      if (RM) { g.remove(); return; }
+      g.classList.add('out');
+      setTimeout(() => g.remove(), 260);
+      return;
+    }
     if (act === 'fast') { const r = dayRec(sel); r.fast = !r.fast; save(); render({ act: 'fast' }); return; }
     if (act === 'sadaq') { const r = dayRec(sel); r.sadaq = !r.sadaq; save(); render({ act: 'sadaq' }); return; }
     if (act === 'tasbih') {
