@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0e2338">
-<meta name="app-version" content="ffa6dfbaaa">
+<meta name="app-version" content="534d815718">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="لوحة العبادة">
@@ -268,7 +268,7 @@ h1,h2,h3,h4{margin:0; font-weight:700}
 .chips.c5{display:grid; grid-template-columns:repeat(5,minmax(0,1fr))}
 .chips.c3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
 .chips.c2{display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
-.chips.c1{display:flex}
+.chips.c1{display:grid; grid-template-columns:1fr}
 .habit{
   display:flex; align-items:center; justify-content:center; gap:7px;
   padding:10px 8px; border-radius:var(--r-sm);
@@ -326,7 +326,7 @@ h1,h2,h3,h4{margin:0; font-weight:700}
 .tb-reset:hover{background:#fdf3f2; color:var(--rose); border-color:#ecd6d3}
 
 /* الحصيلة */
-.statgrid{display:grid; grid-template-columns:repeat(6,1fr); gap:9px; margin-top:var(--s2)}
+.statgrid{display:grid; grid-template-columns:repeat(7,1fr); gap:9px; margin-top:var(--s2)}
 .stat{
   background:linear-gradient(180deg,#fffdf8,#fbf6ea);
   border:1px solid var(--line); border-radius:var(--r-md); padding:12px 6px; text-align:center;
@@ -575,7 +575,7 @@ html[data-theme="dark"] ::selection{background:rgba(193,154,69,.35); color:#fff}
   .medal b{font-size:15px}
   .chips.c5 .habit,.chips.c3 .habit,.chips.c2 .habit{font-size:11.5px; padding:9px 3px; gap:4px}
   .chips.c5 .habit .b,.chips.c3 .habit .b{width:16px; height:16px; font-size:9px}
-  .statgrid{grid-template-columns:repeat(3,1fr)}
+  .statgrid{grid-template-columns:repeat(4,1fr)}
   .daygrid{gap:4px}
   .dcell{height:46px; font-size:12px; border-radius:10px}
   .habit.tb .tbname{font-size:12px}
@@ -750,7 +750,7 @@ function greetCard(text) {
 }
 
 const dayRec = k => {
-  if (!S.days[k]) S.days[k] = { prayers: {}, quran: 0, adhkar: {}, fast: false, sadaq: false };
+  if (!S.days[k]) S.days[k] = { prayers: {}, quran: 0, adhkar: {}, fast: false, sadaq: false, nawafil: false };
   const r = S.days[k];
   r.prayers = r.prayers || {}; r.adhkar = r.adhkar || {};
   r.tasbih = r.tasbih || { subhan: 0, hamd: 0, akbar: 0 };
@@ -773,33 +773,34 @@ const prayersDone = k => PRAYERS.filter(([p]) => (S.days[k] || {}).prayers && S.
 const adhkarDone = k => ADHKAR.filter(([a]) => (S.days[k] || {}).adhkar && S.days[k].adhkar[a]).length;
 const quranPages = k => (S.days[k] || {}).quran || 0;
 const target = () => S.profile.quranTarget || 10;
-const DAY_UNITS = 11; /* خمس صلوات + ثلاث أذكار + ورد القرآن + صيام + صدقة */
+const DAY_UNITS = 12; /* خمس صلوات + ثلاث أذكار + ورد القرآن + صيام + صدقة + نوافل */
 function dayUnits(k) {
   const r = S.days[k] || {};
-  return prayersDone(k) + adhkarDone(k) + (quranPages(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0) + (r.sadaq ? 1 : 0);
+  return prayersDone(k) + adhkarDone(k) + (quranPages(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0) + (r.sadaq ? 1 : 0) + (r.nawafil ? 1 : 0);
 }
 const dayPct = k => Math.round((dayUnits(k) / DAY_UNITS) * 100);
 /* اليوم يُحتسب في حصيلة الشهر إذا مضى، أو سُجّل فيه شيء، أو كان أول أيام الشهر */
 function dayHasData(k) {
   const r = S.days[k];
   if (!r) return false;
-  return prayersDone(k) > 0 || adhkarDone(k) > 0 || quranPages(k) > 0 || !!r.fast || !!r.sadaq || tasbihTotal(k) > 0;
+  return prayersDone(k) > 0 || adhkarDone(k) > 0 || quranPages(k) > 0 || !!r.fast || !!r.sadaq || !!r.nawafil || tasbihTotal(k) > 0;
 }
 function monthStats(m) {
   const days = CAL[m] || [];
-  let pray = 0, fast = 0, sadaq = 0, quran = 0, adhkar = 0, tasbih = 0, elapsed = 0;
+  let pray = 0, fast = 0, sadaq = 0, quran = 0, adhkar = 0, tasbih = 0, nawafil = 0, elapsed = 0;
   days.forEach(d => {
     if (d.key > TODAY_KEY && !dayHasData(d.key)) return;
     elapsed++;
     pray += prayersDone(d.key);
     fast += (S.days[d.key] || {}).fast ? 1 : 0;
     sadaq += (S.days[d.key] || {}).sadaq ? 1 : 0;
+    nawafil += (S.days[d.key] || {}).nawafil ? 1 : 0;
     quran += quranPages(d.key);
     tasbih += tasbihTotal(d.key);
     if (adhkarDone(d.key) === 3) adhkar++;
   });
   const units = days.reduce((n, d) => ((d.key <= TODAY_KEY || dayHasData(d.key)) ? n + dayUnits(d.key) : n), 0);
-  return { pray, fast, sadaq, quran, adhkar, tasbih, elapsed, pct: elapsed ? Math.round((units / (elapsed * DAY_UNITS)) * 100) : 0, total: days.length };
+  return { pray, fast, sadaq, quran, adhkar, tasbih, nawafil, elapsed, pct: elapsed ? Math.round((units / (elapsed * DAY_UNITS)) * 100) : 0, total: days.length };
 }
 function currentMonth() {
   if (TODAY_MONTH) return TODAY_MONTH;
@@ -856,6 +857,7 @@ function hero(m) {
       ${bar(st.pct)}
       <div class="stats">
         <span><b>${ar(st.pray)}</b>صلاة مسجّلة</span>
+        <span><b>${ar(st.nawafil)}</b>يوم نوافل</span>
         <span><b>${ar(st.fast)}</b>يوم صيام</span>
         <span><b>${ar(st.sadaq)}</b>يوم صدقة</span>
         <span><b>${ar(st.quran)}</b>صفحة قرآن</span>
@@ -931,10 +933,13 @@ function dayCard(m, sel) {
       <span class="pill ${pct === 100 ? 'green' : 'gold'}">${ar(pct)}٪</span>
     </div>
     ${early ? `<div class="early-note">لم يبدأ الشهر بعد، ويمكن تسجيل اليوم الأول من الآن</div>` : ''}
-    <div class="progress-line">${bar(pct)}<span class="pct">${ar(dayUnits(sel))} من ١٠</span></div>
+    <div class="progress-line">${bar(pct)}<span class="pct">${ar(dayUnits(sel))} من ${ar(DAY_UNITS)}</span></div>
 
     <div class="block"><div class="sub2"><b class="slabel">الصلوات الخمس</b><span class="hint">${ar(prayersDone(sel))} من ٥</span></div>
       <div class="chips c5">${PRAYERS.map(([p, l]) => habitBtn(!!r.prayers[p], l, 'pray', `data-p="${p}"`)).join('')}</div></div>
+
+    <div class="block"><div class="sub2"><b class="slabel">النوافل</b><span class="hint">ما زاد على الفرائض</span></div>
+      <div class="chips c1">${habitBtn(!!r.nawafil, 'نوافل اليوم', 'nawafil')}</div></div>
 
     <div class="block"><div class="sub2"><b class="slabel">ورد القرآن</b>
       <span class="hint">الهدف اليومي <input class="inp" type="number" min="1" max="300" id="qTarget" value="${target()}" aria-label="الهدف اليومي بالصفحات"> صفحة</span></div>
@@ -975,8 +980,8 @@ function dayGrid(m, sel) {
 
 function statsCard(m) {
   const st = monthStats(m);
-  const vals = [st.pray, st.fast, st.sadaq, st.quran, st.adhkar, st.tasbih];
-  const keys = ['صلاة من ' + ar(st.elapsed * 5), 'يوم صيام', 'يوم صدقة', 'صفحة قرآن', 'يوم أذكار كاملة', 'تسبيحة'];
+  const vals = [st.pray, st.nawafil, st.fast, st.sadaq, st.quran, st.adhkar, st.tasbih];
+  const keys = ['صلاة من ' + ar(st.elapsed * 5), 'يوم نوافل', 'يوم صيام', 'يوم صدقة', 'صفحة قرآن', 'يوم أذكار كاملة', 'تسبيحة'];
   return `<div class="card">
     <div class="sub2"><h3>حصيلة ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">${ar(st.elapsed)} يوم من ${ar(st.total)}</span></div>
     <div class="statgrid">${vals.map((v, i) => `<div class="stat"><div class="v" data-i="${i}">${ar(v)}</div><div class="k">${keys[i]}</div></div>`).join('')}</div>
@@ -1008,6 +1013,7 @@ function afterRender(pulse) {
     else if (pulse.act === 'adhkar') el = app.querySelector(`[data-act="adhkar"][data-a="${pulse.a}"]`);
     else if (pulse.act === 'fast') el = app.querySelector('[data-act="fast"]');
     else if (pulse.act === 'sadaq') el = app.querySelector('[data-act="sadaq"]');
+    else if (pulse.act === 'nawafil') el = app.querySelector('[data-act="nawafil"]');
     else if (pulse.act === 'day') el = app.querySelector(`[data-act="day"][data-k="${pulse.k}"]`);
     if (el) el.classList.add('pulse');
   }
@@ -1099,6 +1105,7 @@ document.addEventListener('click', e => {
     }
     if (act === 'fast') { const r = dayRec(sel); r.fast = !r.fast; save(); render({ act: 'fast' }); return; }
     if (act === 'sadaq') { const r = dayRec(sel); r.sadaq = !r.sadaq; save(); render({ act: 'sadaq' }); return; }
+    if (act === 'nawafil') { const r = dayRec(sel); r.nawafil = !r.nawafil; save(); render({ act: 'nawafil' }); return; }
     if (act === 'tasbih') {
       const r = dayRec(sel), t = el.dataset.t;
       r.tasbih[t] = (r.tasbih[t] || 0) + 1; save();
