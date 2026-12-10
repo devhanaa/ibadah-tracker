@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0e2338">
-<meta name="app-version" content="534d815718">
+<meta name="app-version" content="d95af06e31">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="لوحة العبادة">
@@ -360,6 +360,13 @@ h1,h2,h3,h4{margin:0; font-weight:700}
 }
 .dcell.future{opacity:.5; border-style:dashed; cursor:pointer}
 .dcell.future:hover{opacity:.9; border-color:var(--gold-400)}
+/* التسلسل: يوم مقفول حتى يكتمل الذي قبله، ويوم مكتمل يفتح الذي بعده */
+.dcell.locked{opacity:.62; border-style:dashed; background:#f7f2e7; color:var(--text-3); cursor:pointer}
+.dcell.locked:hover{opacity:.85; border-color:var(--gold-400); transform:none}
+.dcell.locked .lk{width:13px; height:13px; margin-top:3px; color:#a9987a}
+.dcell.done{background:linear-gradient(180deg,#f2f9f5,#e9f3ee); border-color:#bcdccd; color:var(--sage-600)}
+.dcell.done .dk{font-size:12px; line-height:1; margin-top:2px; color:var(--sage-600); font-weight:700}
+.dcell.done.sel{border-color:var(--ink-700)}
 .dots{display:flex; gap:3px; margin-top:4px; height:5px}
 .dot{width:4px; height:4px; border-radius:50%; background:#e2d8c2}
 .dot.f{background:var(--sage-500)}
@@ -520,6 +527,10 @@ html[data-theme="dark"] .habit.on{background:#14332a; border-color:#245641; colo
 html[data-theme="dark"] .habit.on .b{background:var(--sage-500); border-color:var(--sage-500); color:#04140f}
 html[data-theme="dark"] .stat{background:linear-gradient(180deg,#12293f,#0e2337)}
 html[data-theme="dark"] .dcell.on{background:linear-gradient(180deg,#153329,#112a22); border-color:#245641}
+html[data-theme="dark"] .dcell.locked{background:#0c2033; border-color:#1e3a52; color:#6f8398}
+html[data-theme="dark"] .dcell.locked .lk{color:#5f7c95}
+html[data-theme="dark"] .dcell.done{background:linear-gradient(180deg,#16352b,#122c24); border-color:#2a6350; color:#8fdcbd}
+html[data-theme="dark"] .dcell.done .dk{color:#8fdcbd}
 html[data-theme="dark"] .dot{background:#2b4763}
 html[data-theme="dark"] .mtab{background:var(--paper)}
 html[data-theme="dark"] .mtab.on{background:linear-gradient(170deg,#1c3c58,#152e46); border-color:var(--gold-500)}
@@ -779,6 +790,50 @@ function dayUnits(k) {
   return prayersDone(k) + adhkarDone(k) + (quranPages(k) >= target() ? 1 : 0) + (r.fast ? 1 : 0) + (r.sadaq ? 1 : 0) + (r.nawafil ? 1 : 0);
 }
 const dayPct = k => Math.round((dayUnits(k) / DAY_UNITS) * 100);
+/* اليوم يُعدّ مكتملًا عندما تصل حصيلته إلى ١٠٠٪ */
+const dayComplete = k => dayUnits(k) >= DAY_UNITS;
+/* التسلسل: اليوم الأول في الشهر مفتوح دائمًا، وكل يوم مفتوح عندما يكتمل اليوم الذي
+   قبله (حتى لو حلّ تاريخه). الأيام السابقة تبقى مفتوحة للتصحيح، فإذا تعطّل يوم
+   يمكن الرجوع إلى اليوم الناقص وإكماله ليفتح ما بعده. */
+function dayLocked(m, k) {
+  if (isFirstDay(m, k)) return false;
+  const days = CAL[m] || [];
+  const i = days.findIndex(d => d.key === k);
+  if (i <= 0) return false;
+  if (k < TODAY_KEY) return false;      /* يوم مضى: مفتوح للتصحيح */
+  return !dayComplete(days[i - 1].key); /* اليوم الحالي وما بعده: بشرط اكتمال الذي قبله */
+}
+/* اليوم الذي تُفتح عليه الصفحة: اليوم الحالي إن كان مفتوحًا، وإلا أول يوم مفتوح لم يكتمل */
+function autoSel(m) {
+  const days = CAL[m] || [];
+  if (TODAY_MONTH !== m) return (days[0] || {}).key || null;
+  if (!dayLocked(m, TODAY_KEY)) return TODAY_KEY;
+  const blocker = days.find(d => d.key <= TODAY_KEY && !dayLocked(m, d.key) && !dayComplete(d.key));
+  return blocker ? blocker.key : TODAY_KEY;
+}
+function unlockToast(k, nextWasLocked) {
+  const m = S.ui.month || currentMonth();
+  const days = CAL[m] || [];
+  const i = days.findIndex(d => d.key === k);
+  if (i < 0) return;
+  const nx = days[i + 1];
+  const dayNo = ar(days[i].day);
+  if (!nx) toast(`اكتمل يوم ${dayNo} — آخر يوم في الشهر`);
+  else if (nextWasLocked) toast(`اكتمل يوم ${dayNo} — فُتح يوم ${ar(nx.day)}`);
+  else toast(`اكتمل يوم ${dayNo}`);
+}
+/* أي تعديل يمر من هنا: يحفظ ويعيد الرسم، ويعلن فتح اليوم التالي عند الاكتمال */
+function commit(sel, pulse, fn) {
+  const was = dayComplete(sel);
+  const m = S.ui.month || currentMonth();
+  const days = CAL[m] || [];
+  const i = days.findIndex(d => d.key === sel);
+  const nx = i > -1 ? days[i + 1] : null;
+  const nextWasLocked = !!(nx && dayLocked(m, nx.key));
+  fn(dayRec(sel));
+  save(); render(pulse);
+  if (!was && dayComplete(sel)) unlockToast(sel, nextWasLocked);
+}
 /* اليوم يُحتسب في حصيلة الشهر إذا مضى، أو سُجّل فيه شيء، أو كان أول أيام الشهر */
 function dayHasData(k) {
   const r = S.days[k];
@@ -912,7 +967,6 @@ function futureCard(sel, m) {
 function dayCard(m, sel) {
   const days = CAL[m] || [];
   const first = days[0];
-  if (sel && sel > TODAY_KEY && !isFirstDay(m, sel)) return futureCard(sel, m);
   if ((!first || TODAY_KEY < first.key) && !sel) {
     return `<div class="card"><div class="sub2"><h3>لم يبدأ بعد</h3></div>
       <div class="hint">يبدأ ${MONTHS.find(x => x.n === m).name} يوم ${WEEKDAYS[first.date.getDay()]} ${gregLabel(first.date)}. اختر أي يوم من الشبكة أدناه لعرض تاريخه. وعند بداية الشهر ستجد هنا متابعة اليوم: الصلوات الخمس، ورد القرآن، الأذكار، والصيام.</div></div>`;
@@ -932,6 +986,7 @@ function dayCard(m, sel) {
       </div>
       <span class="pill ${pct === 100 ? 'green' : 'gold'}">${ar(pct)}٪</span>
     </div>
+    ${sel !== TODAY_KEY ? `<div class="row" style="justify-content:flex-start;margin-top:2px"><button class="btn-ghost btn" data-act="today">العودة إلى اليوم</button></div>` : ''}
     ${early ? `<div class="early-note">لم يبدأ الشهر بعد، ويمكن تسجيل اليوم الأول من الآن</div>` : ''}
     <div class="progress-line">${bar(pct)}<span class="pct">${ar(dayUnits(sel))} من ${ar(DAY_UNITS)}</span></div>
 
@@ -967,13 +1022,17 @@ function dayCard(m, sel) {
 function dayGrid(m, sel) {
   const days = CAL[m] || [];
   return `<div class="card">
-    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">اختر أي يوم: الأيام السابقة قابلة للتسجيل، والأيام القادمة تظهر بتاريخها</span></div>
+    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">يُفتح اليوم عند اكتمال اليوم الذي قبله، والأيام السابقة مفتوحة للتصحيح</span></div>
     <div class="daygrid">${days.map(d => {
-      const future = d.key > TODAY_KEY && !isFirstDay(m, d.key);
+      const locked = dayLocked(m, d.key);
+      const done = dayComplete(d.key);
       const units = dayUnits(d.key);
       const dots = [0, 1, 2].map(i => `<i class="dot ${units > i * 3 ? 'f' : ''}"></i>`).join('');
-      return `<button class="dcell ${d.key === sel ? 'sel' : ''} ${d.key === TODAY_KEY ? 'today' : ''} ${units ? 'on' : ''} ${future ? 'future' : ''}"
-        data-act="day" data-k="${d.key}"${future ? ' data-fut="1"' : ''} aria-label="${ar(d.day)} ${MONTHS.find(x => x.n === m).name}${future ? ' — لم يحن بعد' : ''}">${ar(d.day)}<span class="dots">${dots}</span></button>`;
+      const lockIcon = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5.5" y="10" width="13" height="10" rx="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+      const mark = locked ? lockIcon : done ? '<span class="dk">✓</span>' : `<span class="dots">${dots}</span>`;
+      const state = locked ? ' — مقفول' : done ? ' — مكتمل' : '';
+      return `<button class="dcell ${d.key === sel ? 'sel' : ''} ${d.key === TODAY_KEY ? 'today' : ''} ${units ? 'on' : ''} ${locked ? 'locked' : ''} ${done ? 'done' : ''}"
+        data-act="day" data-k="${d.key}"${locked ? ' data-lock="1"' : ''} aria-label="${ar(d.day)} ${MONTHS.find(x => x.n === m).name}${state}">${ar(d.day)}${mark}</button>`;
     }).join('')}</div>
   </div>`;
 }
@@ -1045,10 +1104,7 @@ function render(pulse) {
   S.ui.month = m;
   const days = CAL[m] || [];
   let sel = S.ui.sel;
-  if (!sel || !days.some(d => d.key === sel)) {
-    if (TODAY_MONTH === m) sel = TODAY_KEY;
-    else sel = (days[0] || {}).key || null;
-  }
+  if (!sel || !days.some(d => d.key === sel) || dayLocked(m, sel)) sel = autoSel(m);
   S.ui.sel = sel;
 
   $('#topmeta').innerHTML = `<span class="pill blue">${hijriLabel(TODAY)}</span>`;
@@ -1083,18 +1139,29 @@ document.addEventListener('click', e => {
       if (+el.dataset.m === S.ui.month) return;
       S.ui.month = +el.dataset.m; S.ui.sel = null; render(); return;
     }
-    if (act === 'today') { const m = TODAY_MONTH || currentMonth(); S.ui.month = m; S.ui.sel = TODAY_MONTH ? TODAY_KEY : null; render(); toast('العودة إلى اليوم'); return; }
+    if (act === 'today') {
+      const m = TODAY_MONTH || currentMonth();
+      if (dayLocked(m, TODAY_KEY)) { toast('اليوم مقفول — أكمل اليوم الذي قبله أولًا'); return; }
+      S.ui.month = m; S.ui.sel = TODAY_MONTH ? TODAY_KEY : null; render(); toast('العودة إلى اليوم'); return;
+    }
     if (act === 'day') {
+      const mSel = S.ui.month || currentMonth();
+      if (dayLocked(mSel, el.dataset.k)) {
+        const dlist = CAL[mSel] || [];
+        const i = dlist.findIndex(d => d.key === el.dataset.k);
+        const prev = i > 0 ? dlist[i - 1] : null;
+        toast(prev ? `مقفول — أكمل يوم ${ar(prev.day)} أولًا` : 'مقفول حتى يكتمل اليوم الذي قبله');
+        return;
+      }
       setSel(el.dataset.k);
-      if (el.dataset.k > TODAY_KEY) toast('هذا اليوم لم يحن بعد');
       return;
     }
     const sel = S.ui.sel || TODAY_KEY;
     const mNow = S.ui.month || currentMonth();
     const firstKey = firstKeyOf(mNow);
     if (firstKey && TODAY_KEY < firstKey && sel !== firstKey) { toast('هذا الشهر لم يبدأ بعد'); return; }
-    if (act === 'pray') { const r = dayRec(sel), p = el.dataset.p; r.prayers[p] = !r.prayers[p]; save(); render({ act: 'pray', p }); return; }
-    if (act === 'adhkar') { const r = dayRec(sel), a = el.dataset.a; r.adhkar[a] = !r.adhkar[a]; save(); render({ act: 'adhkar', a }); return; }
+    if (act === 'pray') { const p = el.dataset.p; commit(sel, { act: 'pray', p }, r => { r.prayers[p] = !r.prayers[p]; }); return; }
+    if (act === 'adhkar') { const a = el.dataset.a; commit(sel, { act: 'adhkar', a }, r => { r.adhkar[a] = !r.adhkar[a]; }); return; }
     if (act === 'greet-x') {
       const g = $('#greet');
       if (!g) return;
@@ -1103,9 +1170,9 @@ document.addEventListener('click', e => {
       setTimeout(() => g.remove(), 260);
       return;
     }
-    if (act === 'fast') { const r = dayRec(sel); r.fast = !r.fast; save(); render({ act: 'fast' }); return; }
-    if (act === 'sadaq') { const r = dayRec(sel); r.sadaq = !r.sadaq; save(); render({ act: 'sadaq' }); return; }
-    if (act === 'nawafil') { const r = dayRec(sel); r.nawafil = !r.nawafil; save(); render({ act: 'nawafil' }); return; }
+    if (act === 'fast') { commit(sel, { act: 'fast' }, r => { r.fast = !r.fast; }); return; }
+    if (act === 'sadaq') { commit(sel, { act: 'sadaq' }, r => { r.sadaq = !r.sadaq; }); return; }
+    if (act === 'nawafil') { commit(sel, { act: 'nawafil' }, r => { r.nawafil = !r.nawafil; }); return; }
     if (act === 'tasbih') {
       const r = dayRec(sel), t = el.dataset.t;
       r.tasbih[t] = (r.tasbih[t] || 0) + 1; save();
@@ -1119,7 +1186,7 @@ document.addEventListener('click', e => {
       return;
     }
     if (act === 'tasbih-reset') { const r = dayRec(sel); r.tasbih = { subhan: 0, hamd: 0, akbar: 0 }; save(); render(); toast('تم تصفير العدّاد'); return; }
-    if (act === 'quran') { const r = dayRec(sel); r.quran = Math.max(0, (r.quran || 0) + parseInt(el.dataset.d, 10)); save(); render(); return; }
+    if (act === 'quran') { const d = parseInt(el.dataset.d, 10); commit(sel, null, r => { r.quran = Math.max(0, (r.quran || 0) + d); }); return; }
   }
   if (e.target.closest('#reset')) {
     if (!resetArmed) { resetArmed = true; refreshFoot(); setTimeout(() => { if (resetArmed) { resetArmed = false; refreshFoot(); } }, 4000); return; }
