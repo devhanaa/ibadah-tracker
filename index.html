@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0e2338">
-<meta name="app-version" content="d95af06e31">
+<meta name="app-version" content="7460830410">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="لوحة العبادة">
@@ -792,47 +792,30 @@ function dayUnits(k) {
 const dayPct = k => Math.round((dayUnits(k) / DAY_UNITS) * 100);
 /* اليوم يُعدّ مكتملًا عندما تصل حصيلته إلى ١٠٠٪ */
 const dayComplete = k => dayUnits(k) >= DAY_UNITS;
-/* التسلسل: اليوم الأول في الشهر مفتوح دائمًا، وكل يوم مفتوح عندما يكتمل اليوم الذي
-   قبله (حتى لو حلّ تاريخه). الأيام السابقة تبقى مفتوحة للتصحيح، فإذا تعطّل يوم
-   يمكن الرجوع إلى اليوم الناقص وإكماله ليفتح ما بعده. */
+/* كل يوم يُفتح في تاريخه: الأيام القادمة مقفولة حتى يحين موعدها، والأيام السابقة
+   مفتوحة للتصحيح، ولا يشترط اكتمال اليوم الذي قبله. اليوم الأول من الشهر يبقى
+   متاحًا قبل بداية الشهر. */
 function dayLocked(m, k) {
   if (isFirstDay(m, k)) return false;
-  const days = CAL[m] || [];
-  const i = days.findIndex(d => d.key === k);
-  if (i <= 0) return false;
-  if (k < TODAY_KEY) return false;      /* يوم مضى: مفتوح للتصحيح */
-  return !dayComplete(days[i - 1].key); /* اليوم الحالي وما بعده: بشرط اكتمال الذي قبله */
+  return k > TODAY_KEY; /* يوم لم يأتِ بعد */
 }
-/* اليوم الذي تُفتح عليه الصفحة: اليوم الحالي إن كان مفتوحًا، وإلا أول يوم مفتوح لم يكتمل */
+/* اليوم الذي تُفتح عليه الصفحة: اليوم الحالي إن كان الشهر جاريًا، وإلا أول يوم في الشهر */
 function autoSel(m) {
   const days = CAL[m] || [];
-  if (TODAY_MONTH !== m) return (days[0] || {}).key || null;
-  if (!dayLocked(m, TODAY_KEY)) return TODAY_KEY;
-  const blocker = days.find(d => d.key <= TODAY_KEY && !dayLocked(m, d.key) && !dayComplete(d.key));
-  return blocker ? blocker.key : TODAY_KEY;
+  if (TODAY_MONTH === m) return TODAY_KEY;
+  return (days[0] || {}).key || null;
 }
-function unlockToast(k, nextWasLocked) {
+function completeToast(k) {
   const m = S.ui.month || currentMonth();
-  const days = CAL[m] || [];
-  const i = days.findIndex(d => d.key === k);
-  if (i < 0) return;
-  const nx = days[i + 1];
-  const dayNo = ar(days[i].day);
-  if (!nx) toast(`اكتمل يوم ${dayNo} — آخر يوم في الشهر`);
-  else if (nextWasLocked) toast(`اكتمل يوم ${dayNo} — فُتح يوم ${ar(nx.day)}`);
-  else toast(`اكتمل يوم ${dayNo}`);
+  const d = (CAL[m] || []).find(x => x.key === k);
+  if (d) toast(`اكتمل يوم ${ar(d.day)}`);
 }
-/* أي تعديل يمر من هنا: يحفظ ويعيد الرسم، ويعلن فتح اليوم التالي عند الاكتمال */
+/* أي تعديل يمر من هنا: يحفظ ويعيد الرسم، ويعلن اكتمال اليوم عند بلوغ حصيلته كاملة */
 function commit(sel, pulse, fn) {
   const was = dayComplete(sel);
-  const m = S.ui.month || currentMonth();
-  const days = CAL[m] || [];
-  const i = days.findIndex(d => d.key === sel);
-  const nx = i > -1 ? days[i + 1] : null;
-  const nextWasLocked = !!(nx && dayLocked(m, nx.key));
   fn(dayRec(sel));
   save(); render(pulse);
-  if (!was && dayComplete(sel)) unlockToast(sel, nextWasLocked);
+  if (!was && dayComplete(sel)) completeToast(sel);
 }
 /* اليوم يُحتسب في حصيلة الشهر إذا مضى، أو سُجّل فيه شيء، أو كان أول أيام الشهر */
 function dayHasData(k) {
@@ -1022,7 +1005,7 @@ function dayCard(m, sel) {
 function dayGrid(m, sel) {
   const days = CAL[m] || [];
   return `<div class="card">
-    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">يُفتح اليوم عند اكتمال اليوم الذي قبله، والأيام السابقة مفتوحة للتصحيح</span></div>
+    <div class="sub2"><h3>أيام ${MONTHS.find(x => x.n === m).name}</h3><span class="hint">كل يوم يُفتح في تاريخه، والأيام القادمة مقفولة حتى يحين موعدها، والسابقة مفتوحة للتصحيح</span></div>
     <div class="daygrid">${days.map(d => {
       const locked = dayLocked(m, d.key);
       const done = dayComplete(d.key);
@@ -1141,16 +1124,13 @@ document.addEventListener('click', e => {
     }
     if (act === 'today') {
       const m = TODAY_MONTH || currentMonth();
-      if (dayLocked(m, TODAY_KEY)) { toast('اليوم مقفول — أكمل اليوم الذي قبله أولًا'); return; }
       S.ui.month = m; S.ui.sel = TODAY_MONTH ? TODAY_KEY : null; render(); toast('العودة إلى اليوم'); return;
     }
     if (act === 'day') {
       const mSel = S.ui.month || currentMonth();
       if (dayLocked(mSel, el.dataset.k)) {
-        const dlist = CAL[mSel] || [];
-        const i = dlist.findIndex(d => d.key === el.dataset.k);
-        const prev = i > 0 ? dlist[i - 1] : null;
-        toast(prev ? `مقفول — أكمل يوم ${ar(prev.day)} أولًا` : 'مقفول حتى يكتمل اليوم الذي قبله');
+        const d = (CAL[mSel] || []).find(x => x.key === el.dataset.k);
+        toast(d ? `يوم ${ar(d.day)} لم يحن بعد — يُفتح في تاريخه` : 'هذا اليوم لم يحن بعد');
         return;
       }
       setSel(el.dataset.k);
